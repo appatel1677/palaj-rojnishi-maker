@@ -255,12 +255,24 @@ class LessonPlanPDF(FPDF):
                 self.set_xy(8 + sum(col_widths[:2]) + 1, y_curr + 1.5)
                 self.multi_cell(col_widths[2] - 2, 3.4, p_data["unit"], align="L")
 
-                # LO (Adjusted font & line height so text never overlaps)
-                self.set_text_color(22, 101, 52)
-                self.set_font("GujFont", "", 6.2)
-                self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 1.2)
-                lo_txt = p_data["lo"][:135] + ("..." if len(p_data["lo"]) > 135 else "")
-                self.multi_cell(col_widths[3] - 2, 3.0, lo_txt, align="L")
+                               # LO (Separating English LO code and Gujarati text to prevent shaping glitch)
+                raw_lo = p_data["lo"]
+                if ":" in raw_lo:
+                    lo_code, lo_guj = raw_lo.split(":", 1)
+                    self.set_text_color(22, 101, 52)
+                    self.set_font("GujFont", "B", 6.5)
+                    self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 1.2)
+                    self.cell(col_widths[3] - 2, 3.2, lo_code.strip() + ":", align="L")
+                    
+                    self.set_font("GujFont", "", 6.5)
+                    self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 4.5)
+                    self.multi_cell(col_widths[3] - 2, 3.2, lo_guj.strip(), align="L")
+                else:
+                    self.set_text_color(22, 101, 52)
+                    self.set_font("GujFont", "", 6.5)
+                    self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 1.5)
+                    self.multi_cell(col_widths[3] - 2, 3.2, raw_lo, align="L")
+
 
                 # Topic
                 self.set_text_color(30, 41, 59)
