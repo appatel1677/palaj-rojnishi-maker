@@ -125,8 +125,12 @@ class LessonPlanPDF(FPDF):
         self.set_auto_page_break(auto=False)
         self.add_font("GujFont", "", FONT_REGULAR)
         self.add_font("GujFont", "B", FONT_BOLD)
-        self.set_fallback_fonts(["Helvetica"])
+        if ENG_REGULAR:
+            self.add_font("EngFont", "", ENG_REGULAR)
+            self.add_font("EngFont", "B", ENG_BOLD)
+            self.set_fallback_fonts(["EngFont"])
         self.set_text_shaping(True)
+
 
 
 
