@@ -59,12 +59,32 @@ SYSTEM_BOLD_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSerifGujarati-Bold.ttf",
 ]
 
+ENG_FONT_PATHS = [
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+]
+ENG_BOLD_PATHS = [
+    "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+]
+
 def get_gujarati_fonts():
     reg = next((p for p in SYSTEM_FONT_PATHS if os.path.exists(p)), None)
     bold = next((p for p in SYSTEM_BOLD_PATHS if os.path.exists(p)), reg)
     return reg, bold
 
+def get_english_fonts():
+    reg = next((p for p in ENG_FONT_PATHS if os.path.exists(p)), None)
+    bold = next((p for p in ENG_BOLD_PATHS if os.path.exists(p)), reg)
+    return reg, bold
+
 FONT_REGULAR, FONT_BOLD = get_gujarati_fonts()
+ENG_REGULAR, ENG_BOLD = get_english_fonts()
+
+
+
 
 def ensure_fonts():
     return FONT_REGULAR is not None and os.path.exists(FONT_REGULAR)
