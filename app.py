@@ -456,7 +456,7 @@ with tab3:
                             else:
                                 u_idx = st.session_state.get(manual_key, p_idx % len(units))
 
-                                                       chosen_unit = units[u_idx]
+                            chosen_unit = units[u_idx]
                             day_periods_data.append({
                                 "subject": subj,
                                 "unit": chosen_unit.get("unit", "-"),
