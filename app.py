@@ -456,16 +456,17 @@ with tab3:
                             else:
                                 u_idx = st.session_state.get(manual_key, p_idx % len(units))
 
-                            chosen_unit = units[u_idx]
+                                                       chosen_unit = units[u_idx]
                             day_periods_data.append({
                                 "subject": subj,
-                                "unit": chosen_unit["unit"],
-                                "lo": chosen_unit["lo"],
-                                "topic": chosen_unit["topic"],
-                                "activity": chosen_unit["activity"],
-                                "tlm": chosen_unit["tlm"],
-                                "hw": chosen_unit["hw"]
+                                "unit": chosen_unit.get("unit", "-"),
+                                "lo": chosen_unit.get("lo", "-"),
+                                "topic": chosen_unit.get("topic", chosen_unit.get("unit", "-")),
+                                "activity": chosen_unit.get("activity", "-"),
+                                "tlm": chosen_unit.get("tlm", "પાઠ્યપુસ્તક, ચાર્ટ"),
+                                "hw": chosen_unit.get("hw", "સ્વાધ્યાય કાર્ય")
                             })
+
 
                     pdf.add_day_plan(curr_date, guj_day, day_periods_data)
 
