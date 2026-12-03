@@ -1,8 +1,6 @@
 import streamlit as st
 import datetime
-import io
 import os
-import urllib.request
 from fpdf import FPDF
 from syllabus_data import SYLLABUS_DB, ALL_SUBJECT_OPTIONS, GUJ_DAYS, DEFAULT_TT
 
@@ -43,10 +41,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 2. GUJARATI FONT DOWNLOADER FOR PDF
-# ---------------------------------------------------------
-# ---------------------------------------------------------
-# 2. SYSTEM GUJARATI FONT FINDER FOR PDF
+# 2. SYSTEM FONTS (GUJARATI, HINDI, ENGLISH) FOR PDF
 # ---------------------------------------------------------
 SYSTEM_FONT_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSansGujarati-Regular.ttf",
@@ -69,6 +64,7 @@ ENG_BOLD_PATHS = [
     "/usr/share/fonts/opentype/noto/NotoSans-Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
 ]
+
 HINDI_FONT_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansDevanagari-Regular.ttf",
@@ -77,7 +73,6 @@ HINDI_BOLD_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansDevanagari-Bold.ttf",
 ]
-
 
 def get_gujarati_fonts():
     reg = next((p for p in SYSTEM_FONT_PATHS if os.path.exists(p)), None)
@@ -88,23 +83,18 @@ def get_english_fonts():
     reg = next((p for p in ENG_FONT_PATHS if os.path.exists(p)), None)
     bold = next((p for p in ENG_BOLD_PATHS if os.path.exists(p)), reg)
     return reg, bold
+
 def get_hindi_fonts():
     reg = next((p for p in HINDI_FONT_PATHS if os.path.exists(p)), None)
     bold = next((p for p in HINDI_BOLD_PATHS if os.path.exists(p)), reg)
     return reg, bold
 
-HINDI_REGULAR, HINDI_BOLD = get_hindi_fonts()
-
-
 FONT_REGULAR, FONT_BOLD = get_gujarati_fonts()
 ENG_REGULAR, ENG_BOLD = get_english_fonts()
-
-
-
+HINDI_REGULAR, HINDI_BOLD = get_hindi_fonts()
 
 def ensure_fonts():
     return FONT_REGULAR is not None and os.path.exists(FONT_REGULAR)
-
 
 # ---------------------------------------------------------
 # 3. HELPER FUNCTIONS
@@ -126,13 +116,13 @@ def get_month_dates(year, month, holidays_list):
     dates = []
     d = datetime.date(year, month, 1)
     while d.month == month:
-        if d.weekday() != 6 and d not in holidays_list:  # Exclude Sunday (6) & Holidays
+        if d.weekday() != 6 and d not in holidays_list:
             dates.append(d)
         d += datetime.timedelta(days=1)
     return dates
 
 # ---------------------------------------------------------
-# 4. LANDSCAPE COLORFUL PDF GENERATOR (SANJAY KATBA STYLE)
+# 4. LANDSCAPE COLORFUL PDF GENERATOR
 # ---------------------------------------------------------
 class LessonPlanPDF(FPDF):
     def __init__(self, teacher_info):
@@ -141,12 +131,8 @@ class LessonPlanPDF(FPDF):
         self.set_auto_page_break(auto=False)
         self.add_font("GujFont", "", FONT_REGULAR)
         self.add_font("GujFont", "B", FONT_BOLD)
-        if ENG_REGULAR:
-            self.add_font("EngFont", "", ENG_REGULAR)
-            self.add_font("EngFont", "B", ENG_BOLD)
-            self.set_fallback_fonts(["EngFont"])
-            self.set_text_shaping(True)
-            fallbacks = []
+
+        fallbacks = []
         if HINDI_REGULAR:
             self.add_font("HindiFont", "", HINDI_REGULAR)
             self.add_font("HindiFont", "B", HINDI_BOLD)
@@ -158,18 +144,13 @@ class LessonPlanPDF(FPDF):
 
         if fallbacks:
             self.set_fallback_fonts(fallbacks)
-
-
-
-
+        self.set_text_shaping(True)
 
     def draw_page_header(self, current_date, day_name):
-        # Outer border
         self.set_draw_color(30, 58, 138)
         self.set_line_width(0.6)
         self.rect(8, 8, 281, 194)
 
-        # Top Banner
         self.set_fill_color(30, 58, 138)
         self.rect(8, 8, 281, 13, "F")
         self.set_text_color(255, 255, 255)
@@ -177,7 +158,6 @@ class LessonPlanPDF(FPDF):
         self.set_xy(10, 10)
         self.cell(277, 9, f"દૈનિક શૈક્ષણિક કાર્ય આયોજન (Daily Lesson Plan)  |  {self.teacher_info['school']}", align="C")
 
-        # Sub-header info bar (Light Blue)
         self.set_fill_color(239, 246, 255)
         self.set_draw_color(147, 197, 253)
         self.set_line_width(0.3)
@@ -206,15 +186,13 @@ class LessonPlanPDF(FPDF):
         self.add_page()
         self.draw_page_header(current_date, day_name)
 
-        # Table Column Widths (Total = 281 mm)
-        # તાસ | વિષય/ધોરણ | એકમ/પાઠ | અધ્યયન નિષ્પત્તિ (LO) | વિષયવસ્તુ | શિક્ષક પ્રવૃત્તિ | વિદ્યાર્થી પ્રવૃત્તિ | TLM & ગૃહકાર્ય
-        col_widths = [12, 24, 34, 42, 33, 48, 46, 42]
+        # Total width = 281 mm (LO column widened to 52 mm)
+        col_widths = [11, 22, 32, 52, 31, 46, 45, 42]
         headers = [
             "તાસ", "વિષય", "એકમ / પાઠ", "અધ્યયન નિષ્પત્તિ (LO)",
             "વિષયવસ્તુ", "શિક્ષક પ્રવૃત્તિ", "વિદ્યાર્થી પ્રવૃત્તિ", "TLM અને ગૃહકાર્ય"
         ]
 
-        # Header Row
         y_start = 30
         header_h = 10
         self.set_fill_color(29, 78, 216)
@@ -230,7 +208,6 @@ class LessonPlanPDF(FPDF):
             self.cell(w, 6, h_text, align="C")
             x_curr += w
 
-        # 8 Periods Rows (Total available height = 192 - 40 = 152 mm -> 19 mm per row)
         row_h = 19.0
         y_curr = y_start + header_h
 
@@ -238,18 +215,9 @@ class LessonPlanPDF(FPDF):
             p_num = to_guj_num(idx + 1)
             subj = p_data["subject"]
 
-            # Alternating soft pastel row colors
-            if subj == "-":
-                self.set_fill_color(248, 250, 252)
-            elif idx % 2 == 0:
-                self.set_fill_color(255, 255, 255)
-            else:
-                self.set_fill_color(240, 249, 255)
-
             self.set_draw_color(148, 163, 184)
             self.set_line_width(0.25)
 
-            # Draw cell backgrounds & borders
             x_c = 8
             for c_i, w in enumerate(col_widths):
                 if c_i == 0:
@@ -277,45 +245,46 @@ class LessonPlanPDF(FPDF):
             else:
                 # Subject
                 self.set_text_color(180, 83, 9)
-                self.set_font("GujFont", "B", 8.5)
+                self.set_font("GujFont", "B", 8.2)
                 self.set_xy(8 + col_widths[0] + 1, y_curr + 5.5)
                 self.multi_cell(col_widths[1] - 2, 4, subj, align="C")
 
                 # Unit
                 self.set_text_color(15, 23, 42)
-                self.set_font("GujFont", "B", 7.3)
+                self.set_font("GujFont", "B", 7.0)
                 self.set_xy(8 + sum(col_widths[:2]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[2] - 2, 3.6, p_data["unit"], align="L")
+                self.multi_cell(col_widths[2] - 2, 3.4, p_data["unit"], align="L")
 
-                # LO
+                # LO (Adjusted font & line height so text never overlaps)
                 self.set_text_color(22, 101, 52)
-                self.set_font("GujFont", "", 7.0)
-                self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[3] - 2, 3.5, p_data["lo"], align="L")
+                self.set_font("GujFont", "", 6.2)
+                self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 1.2)
+                lo_txt = p_data["lo"][:135] + ("..." if len(p_data["lo"]) > 135 else "")
+                self.multi_cell(col_widths[3] - 2, 3.0, lo_txt, align="L")
 
                 # Topic
                 self.set_text_color(30, 41, 59)
-                self.set_font("GujFont", "", 7.2)
+                self.set_font("GujFont", "", 6.8)
                 self.set_xy(8 + sum(col_widths[:4]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[4] - 2, 3.6, p_data["topic"], align="L")
+                self.multi_cell(col_widths[4] - 2, 3.4, p_data["topic"], align="L")
 
                 # Teacher & Student Activity Split
                 t_act, s_act = split_activity(p_data["activity"])
                 
                 self.set_text_color(15, 23, 42)
-                self.set_font("GujFont", "", 7.0)
+                self.set_font("GujFont", "", 6.7)
                 self.set_xy(8 + sum(col_widths[:5]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[5] - 2, 3.5, t_act, align="L")
+                self.multi_cell(col_widths[5] - 2, 3.3, t_act, align="L")
 
                 self.set_xy(8 + sum(col_widths[:6]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[6] - 2, 3.5, s_act, align="L")
+                self.multi_cell(col_widths[6] - 2, 3.3, s_act, align="L")
 
                 # TLM & HW
                 tlm_hw_text = f"TLM: {p_data['tlm']}\nગૃહકાર્ય: {p_data['hw']}"
                 self.set_text_color(88, 28, 135)
-                self.set_font("GujFont", "", 6.9)
+                self.set_font("GujFont", "", 6.6)
                 self.set_xy(8 + sum(col_widths[:7]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[7] - 2, 3.5, tlm_hw_text, align="L")
+                self.multi_cell(col_widths[7] - 2, 3.3, tlm_hw_text, align="L")
 
             y_curr += row_h
 
@@ -333,11 +302,9 @@ st.markdown("""
 
 fonts_ready = ensure_fonts()
 
-# Initialize Timetable in Session State
 if "timetable" not in st.session_state:
     st.session_state.timetable = {day: list(periods) for day, periods in DEFAULT_TT.items()}
 
-# Sidebar: Teacher & Date Settings
 with st.sidebar:
     st.header("🏫 શાળા અને શિક્ષકની વિગતો")
     school_name = st.text_input("શાળાનું નામ", value="શ્રી પ્રાથમિક શાળા")
@@ -364,7 +331,6 @@ with st.sidebar:
         }
         sel_month = col_m.selectbox("મહિનો", options=list(guj_months.keys()), format_func=lambda x: guj_months[x], index=today.month - 1)
         
-        # Holiday selector for that month
         temp_dates = get_month_dates(sel_year, sel_month, [])
         holidays = st.multiselect(
             "જાહેર રજાઓ પસંદ કરો (આ તારીખો PDF માં નહીં આવે):",
@@ -401,16 +367,12 @@ with st.sidebar:
 
     st.info(f"કુલ કાર્યદિવસ (PDF પેજ): **{len(selected_dates)}**")
 
-# Main Tabs
 tab1, tab2, tab3 = st.tabs([
     "🗓️ ૧. અઠવાડિયાનું સમયપત્રક (Timetable)",
     "📚 ૨. તાસ મુજબ પાઠ/એકમ પસંદગી",
     "🖨️ ૩. PDF ડાઉનલોડ કરો"
 ])
 
-# ---------------------------------------------------------
-# TAB 1: TIMETABLE SETUP
-# ---------------------------------------------------------
 with tab1:
     st.subheader("અઠવાડિયાના દરેક વાર અને તાસ મુજબ વિષય સેટ કરો")
     st.caption("અહીં તમે જે સમયપત્રક સેટ કરશો તે મુજબ બધા દિવસોનું દૈનિક આયોજન તૈયાર થશે.")
@@ -430,12 +392,9 @@ with tab1:
                     )
                     st.session_state.timetable[day][p_idx] = new_val
 
-# ---------------------------------------------------------
-# TAB 2: CUSTOM SYLLABUS / UNIT SELECTION PER PERIOD
-# ---------------------------------------------------------
 with tab2:
     st.subheader("દરેક વાર અને તાસ માટે ચોક્કસ પાઠ / એકમ પસંદ કરો")
-    st.caption("જો એક જ વિષયના બે તાસ હોય (જેમ કે તાસ ૧ અને ૨ માં ગણિત-૩), તો તમે બંને તાસમાં અલગ-અલગ એકમ પસંદ કરી શકો છો અથવા 'ક્રમ મુજબ આપોઆપ બદલાય' વિકલ્પ રાખી શકો છો.")
+    st.caption("જો એક જ વિષયના બે તાસ હોય, તો તમે બંને તાસમાં અલગ-અલગ એકમ પસંદ કરી શકો છો અથવા 'ક્રમ મુજબ આપોઆપ બદલાય' વિકલ્પ રાખી શકો છો.")
 
     auto_rotate = st.checkbox(
         "🔄 દરેક નવા દિવસે/અઠવાડિયે પાઠ આપોઆપ આગળ વધારો (Auto-Progress Syllabus)",
@@ -469,9 +428,6 @@ with tab2:
             )
             custom_day_selection[p_idx] = chosen_u_idx
 
-# ---------------------------------------------------------
-# TAB 3: PREVIEW & GENERATE PDF
-# ---------------------------------------------------------
 with tab3:
     st.subheader("દૈનિક શૈક્ષણિક આયોજન PDF જનરેટ કરો")
 
@@ -483,7 +439,7 @@ with tab3:
         st.success(f"તમારી PDF માં કુલ **{len(selected_dates)} પેજ** (દરેક કાર્યદિવસનું ૧ આડું Landscape પેજ) તૈયાર થશે.")
 
         if st.button("🚀 PDF તૈયાર કરો (Generate Landscape PDF)", type="primary", use_container_width=True):
-            with st.spinner("ગુજરાતી ફોન્ટ અને કલરફુલ ટેબલ સાથે PDF બની રહી છે..."):
+            with st.spinner("ગુજરાતી, હિન્દી અને અંગ્રેજી ફોન્ટ સાથે PDF બની રહી છે..."):
                 teacher_info = {
                     "school": school_name,
                     "name": teacher_name,
@@ -491,7 +447,6 @@ with tab3:
                 }
                 pdf = LessonPlanPDF(teacher_info)
 
-                # Track progression index per subject across days
                 subj_counters = {k: 0 for k in SYLLABUS_DB.keys()}
 
                 for d_idx, curr_date in enumerate(selected_dates):
@@ -504,7 +459,6 @@ with tab3:
                             day_periods_data.append({"subject": "-"})
                         else:
                             units = SYLLABUS_DB[subj]
-                            # Check if user explicitly selected unit in Tab 2 for this day
                             manual_key = f"unit_sel_{guj_day}_{p_idx}"
                             if auto_rotate:
                                 base_offset = st.session_state.get(manual_key, 0)
@@ -524,7 +478,6 @@ with tab3:
                                 "hw": chosen_unit.get("hw", "સ્વાધ્યાય કાર્ય")
                             })
 
-
                     pdf.add_day_plan(curr_date, guj_day, day_periods_data)
 
                 pdf_bytes = bytes(pdf.output())
@@ -538,3 +491,5 @@ with tab3:
                     type="primary",
                     use_container_width=True
                 )
+
+
