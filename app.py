@@ -45,22 +45,30 @@ st.markdown("""
 # ---------------------------------------------------------
 # 2. GUJARATI FONT DOWNLOADER FOR PDF
 # ---------------------------------------------------------
-FONT_REGULAR = "NotoSansGujarati-Regular.ttf"
-FONT_BOLD = "NotoSansGujarati-Bold.ttf"
+# ---------------------------------------------------------
+# 2. SYSTEM GUJARATI FONT FINDER FOR PDF
+# ---------------------------------------------------------
+SYSTEM_FONT_PATHS = [
+    "/usr/share/fonts/truetype/noto/NotoSansGujarati-Regular.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansGujarati-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSerifGujarati-Regular.ttf",
+]
+SYSTEM_BOLD_PATHS = [
+    "/usr/share/fonts/truetype/noto/NotoSansGujarati-Bold.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansGujarati-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSerifGujarati-Bold.ttf",
+]
 
-@st.cache_resource
+def get_gujarati_fonts():
+    reg = next((p for p in SYSTEM_FONT_PATHS if os.path.exists(p)), None)
+    bold = next((p for p in SYSTEM_BOLD_PATHS if os.path.exists(p)), reg)
+    return reg, bold
+
+FONT_REGULAR, FONT_BOLD = get_gujarati_fonts()
+
 def ensure_fonts():
-    urls = {
-        FONT_REGULAR: "https://github.com",
-        FONT_BOLD: "https://github.com"
-    }
-    for filename, url in urls.items():
-        if not os.path.exists(filename):
-            try:
-                urllib.request.urlretrieve(url, filename)
-            except Exception as e:
-                st.error(f"ફોન્ટ ડાઉનલોડ કરવામાં ભૂલ: {e}")
-    return os.path.exists(FONT_REGULAR) and os.path.exists(FONT_BOLD)
+    return FONT_REGULAR is not None and os.path.exists(FONT_REGULAR)
+
 
 # ---------------------------------------------------------
 # 3. HELPER FUNCTIONS
