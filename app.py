@@ -105,7 +105,9 @@ class LessonPlanPDF(FPDF):
         self.set_auto_page_break(auto=False)
         self.add_font("GujFont", "", FONT_REGULAR)
         self.add_font("GujFont", "B", FONT_BOLD)
+        self.set_fallback_fonts(["Helvetica"])
         self.set_text_shaping(True)
+
 
 
     def draw_page_header(self, current_date, day_name):
