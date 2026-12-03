@@ -146,7 +146,7 @@ class LessonPlanPDF(FPDF):
             self.add_font("EngFont", "B", ENG_BOLD)
             self.set_fallback_fonts(["EngFont"])
         self.set_text_shaping(True)
-                fallbacks = []
+            fallbacks = []
         if HINDI_REGULAR:
             self.add_font("HindiFont", "", HINDI_REGULAR)
             self.add_font("HindiFont", "B", HINDI_BOLD)
