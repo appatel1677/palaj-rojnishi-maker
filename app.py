@@ -69,6 +69,15 @@ ENG_BOLD_PATHS = [
     "/usr/share/fonts/opentype/noto/NotoSans-Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
 ]
+HINDI_FONT_PATHS = [
+    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansDevanagari-Regular.ttf",
+]
+HINDI_BOLD_PATHS = [
+    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansDevanagari-Bold.ttf",
+]
+
 
 def get_gujarati_fonts():
     reg = next((p for p in SYSTEM_FONT_PATHS if os.path.exists(p)), None)
@@ -79,6 +88,13 @@ def get_english_fonts():
     reg = next((p for p in ENG_FONT_PATHS if os.path.exists(p)), None)
     bold = next((p for p in ENG_BOLD_PATHS if os.path.exists(p)), reg)
     return reg, bold
+def get_hindi_fonts():
+    reg = next((p for p in HINDI_FONT_PATHS if os.path.exists(p)), None)
+    bold = next((p for p in HINDI_BOLD_PATHS if os.path.exists(p)), reg)
+    return reg, bold
+
+HINDI_REGULAR, HINDI_BOLD = get_hindi_fonts()
+
 
 FONT_REGULAR, FONT_BOLD = get_gujarati_fonts()
 ENG_REGULAR, ENG_BOLD = get_english_fonts()
@@ -130,6 +146,19 @@ class LessonPlanPDF(FPDF):
             self.add_font("EngFont", "B", ENG_BOLD)
             self.set_fallback_fonts(["EngFont"])
         self.set_text_shaping(True)
+                fallbacks = []
+        if HINDI_REGULAR:
+            self.add_font("HindiFont", "", HINDI_REGULAR)
+            self.add_font("HindiFont", "B", HINDI_BOLD)
+            fallbacks.append("HindiFont")
+        if ENG_REGULAR:
+            self.add_font("EngFont", "", ENG_REGULAR)
+            self.add_font("EngFont", "B", ENG_BOLD)
+            fallbacks.append("EngFont")
+
+        if fallbacks:
+            self.set_fallback_fonts(fallbacks)
+
 
 
 
