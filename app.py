@@ -1,14 +1,14 @@
 import streamlit as st
 import datetime
+import json
 import os
 from fpdf import FPDF
-from syllabus_data import SYLLABUS_DB, ALL_SUBJECT_OPTIONS, GUJ_DAYS, DEFAULT_TT
 
 # ---------------------------------------------------------
 # 1. PAGE CONFIGURATION & CUSTOM CSS
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="દૈનિક શૈક્ષણિક આયોજન જનરેટર",
+    page_title="દૈનિક શૈક્ષણિક આયોજન જનરેટર (દ્વિતીય સત્ર)",
     page_icon="📘",
     layout="wide"
 )
@@ -16,7 +16,7 @@ st.set_page_config(
 st.markdown("""
 <style>
     .main-header {
-        background: linear-gradient(135deg, #1E3A8A 0%, #3B82F6 100%);
+        background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
         color: white;
         padding: 18px 25px;
         border-radius: 12px;
@@ -25,13 +25,13 @@ st.markdown("""
     }
     .main-header h1 {
         margin: 0;
-        font-size: 26px;
+        font-size: 25px;
         font-weight: 700;
     }
     .main-header p {
         margin: 5px 0 0 0;
         font-size: 14px;
-        opacity: 0.9;
+        opacity: 0.92;
     }
     .stButton>button {
         border-radius: 8px;
@@ -41,63 +41,91 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 2. SYSTEM FONTS (GUJARATI, HINDI, ENGLISH) FOR PDF
+# 2. LOAD JSON SYLLABUS DATABASE
+# ---------------------------------------------------------
+@st.cache_data
+def load_syllabus_json():
+    json_path = "syllabus_data.json"
+    if not os.path.exists(json_path):
+        return None, "syllabus_data.json ફાઇલ મળી નથી! કૃપા કરીને તે ફાઇલ પ્રોજેક્ટ ફોલ્ડરમાં રાખો."
+    try:
+        with open(json_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data, None
+    except json.JSONDecodeError as e:
+        return None, f"syllabus_data.json માં બ્રેકેટ/કોમાની ભૂલ છે (Line {e.lineno}, Column {e.colno}): {e.msg}"
+
+SYLLABUS_DB, JSON_ERROR = load_syllabus_json()
+
+GUJ_DAYS = ["સોમવાર", "મંગળવાર", "બુધવાર", "ગુરુવાર", "શુક્રવાર", "શનિવાર"]
+
+MONTH_NUM_TO_GUJ = {
+    1: "જાન્યુઆરી", 2: "ફેબ્રુઆરી", 3: "માર્ચ", 4: "એપ્રિલ",
+    5: "મે", 6: "જૂન", 7: "જુલાઈ", 8: "ઑગસ્ટ",
+    9: "સપ્ટેમ્બર", 10: "ઑક્ટોબર", 11: "નવેમ્બર", 12: "ડિસેમ્બર"
+}
+
+DEFAULT_TT = {
+    "સોમવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "Eng-5", "Eng-5", "ગણિત-૩", "ગણિત-૩"],
+    "મંગળવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "Eng-5", "Eng-5", "Eng-3", "ચિત્રકામ (ધો. ૩-૫)"],
+    "બુધવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "હિન્દી-૫", "હિન્દી-૫", "સંગીત (ધો. ૩-૫)", "કાર્યાનુભવ (ધો. ૩-૫)"],
+    "ગુરુવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "હિન્દી-૫", "હિન્દી-૫", "ગણિત-૩", "શારીરિક શિક્ષણ (ધો. ૩-૫)"],
+    "શુક્રવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "હિન્દી-૫", "પર્યાવરણ-૪", "ગણિત-૩", "Eng-5"],
+    "શનિવાર": ["Mass Drill (સમૂહ કવાયત)", "Mass Drill (સમૂહ કવાયત)", "Eng-3", "Eng-3", "ગણિત-૩", "-", "-", "-"]
+}
+
+# ---------------------------------------------------------
+# 3. SYSTEM FONTS (GUJARATI, HINDI, ENGLISH) FOR PDF
 # ---------------------------------------------------------
 SYSTEM_FONT_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSansGujarati-Regular.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansGujarati-Regular.ttf",
     "/usr/share/fonts/truetype/noto/NotoSerifGujarati-Regular.ttf",
+    "C:/Windows/Fonts/shruti.ttf",
 ]
 SYSTEM_BOLD_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSansGujarati-Bold.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansGujarati-Bold.ttf",
     "/usr/share/fonts/truetype/noto/NotoSerifGujarati-Bold.ttf",
+    "C:/Windows/Fonts/shrutib.ttf",
 ]
 
 ENG_FONT_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
     "/usr/share/fonts/opentype/noto/NotoSans-Regular.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "C:/Windows/Fonts/arial.ttf",
 ]
 ENG_BOLD_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
     "/usr/share/fonts/opentype/noto/NotoSans-Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
 ]
 
 HINDI_FONT_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansDevanagari-Regular.ttf",
+    "C:/Windows/Fonts/mangal.ttf",
 ]
 HINDI_BOLD_PATHS = [
     "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansDevanagari-Bold.ttf",
+    "C:/Windows/Fonts/mangalb.ttf",
 ]
 
-def get_gujarati_fonts():
-    reg = next((p for p in SYSTEM_FONT_PATHS if os.path.exists(p)), None)
-    bold = next((p for p in SYSTEM_BOLD_PATHS if os.path.exists(p)), reg)
-    return reg, bold
+def find_font(paths):
+    return next((p for p in paths if os.path.exists(p)), None)
 
-def get_english_fonts():
-    reg = next((p for p in ENG_FONT_PATHS if os.path.exists(p)), None)
-    bold = next((p for p in ENG_BOLD_PATHS if os.path.exists(p)), reg)
-    return reg, bold
-
-def get_hindi_fonts():
-    reg = next((p for p in HINDI_FONT_PATHS if os.path.exists(p)), None)
-    bold = next((p for p in HINDI_BOLD_PATHS if os.path.exists(p)), reg)
-    return reg, bold
-
-FONT_REGULAR, FONT_BOLD = get_gujarati_fonts()
-ENG_REGULAR, ENG_BOLD = get_english_fonts()
-HINDI_REGULAR, HINDI_BOLD = get_hindi_fonts()
-
-def ensure_fonts():
-    return FONT_REGULAR is not None and os.path.exists(FONT_REGULAR)
+FONT_REGULAR = find_font(SYSTEM_FONT_PATHS)
+FONT_BOLD = find_font(SYSTEM_BOLD_PATHS) or FONT_REGULAR
+ENG_REGULAR = find_font(ENG_FONT_PATHS)
+ENG_BOLD = find_font(ENG_BOLD_PATHS) or ENG_REGULAR
+HINDI_REGULAR = find_font(HINDI_FONT_PATHS)
+HINDI_BOLD = find_font(HINDI_BOLD_PATHS) or HINDI_REGULAR
 
 # ---------------------------------------------------------
-# 3. HELPER FUNCTIONS
+# 4. HELPER & AUTO-DIVIDE FUNCTIONS
 # ---------------------------------------------------------
 def to_guj_num(num):
     guj_digits = "૦૧૨૩૪૫૬૭૮૯"
@@ -121,8 +149,69 @@ def get_month_dates(year, month, holidays_list):
         d += datetime.timedelta(days=1)
     return dates
 
+def get_units_for_month(subj_dict, month_num):
+    guj_m = MONTH_NUM_TO_GUJ.get(month_num, "ડિસેમ્બર")
+    if guj_m in subj_dict and subj_dict[guj_m]:
+        return subj_dict[guj_m], guj_m
+    # Fallback if user chooses a Term-1 month
+    first_key = next(iter(subj_dict.keys()))
+    return subj_dict[first_key], first_key
+
+def build_auto_divided_schedule(selected_dates, timetable, syllabus_db):
+    """
+    Divides each month's working days evenly across the units/sub-topics
+    prescribed for that specific month in syllabus_data.json.
+    """
+    # Group dates by (year, month)
+    month_groups = {}
+    for d in selected_dates:
+        ym = (d.year, d.month)
+        month_groups.setdefault(ym, []).append(d)
+
+    full_plan = {}  # date -> list of 8 period dicts
+
+    for (yr, mo), m_dates in month_groups.items():
+        # Count total occurrences of each subject in this month's working days
+        subj_total_slots = {}
+        for d in m_dates:
+            g_day = GUJ_DAYS[d.weekday()]
+            for subj in timetable[g_day]:
+                if subj != "-" and subj in syllabus_db:
+                    subj_total_slots[subj] = subj_total_slots.get(subj, 0) + 1
+
+        subj_seen_slots = {s: 0 for s in subj_total_slots}
+
+        for d in m_dates:
+            g_day = GUJ_DAYS[d.weekday()]
+            day_periods = []
+            for subj in timetable[g_day]:
+                if subj == "-" or subj not in syllabus_db:
+                    day_periods.append({"subject": "-"})
+                else:
+                    units, _ = get_units_for_month(syllabus_db[subj], mo)
+                    total_occ = max(1, subj_total_slots[subj])
+                    curr_occ = subj_seen_slots[subj]
+                    subj_seen_slots[subj] += 1
+
+                    # Auto-divide working slots evenly across the month's units
+                    u_idx = min(len(units) - 1, (curr_occ * len(units)) // total_occ)
+                    chosen = units[u_idx]
+
+                    day_periods.append({
+                        "subject": subj,
+                        "unit": chosen.get("unit", "-"),
+                        "lo": chosen.get("lo", "-"),
+                        "topic": chosen.get("topic", chosen.get("unit", "-")),
+                        "activity": chosen.get("activity", "-"),
+                        "tlm": chosen.get("tlm", "પાઠ્યપુસ્તક, ચાર્ટ"),
+                        "hw": chosen.get("hw", "સ્વાધ્યાય કાર્ય")
+                    })
+            full_plan[d] = day_periods
+
+    return full_plan
+
 # ---------------------------------------------------------
-# 4. LANDSCAPE COLORFUL PDF GENERATOR
+# 5. LANDSCAPE COLORFUL PDF GENERATOR
 # ---------------------------------------------------------
 class LessonPlanPDF(FPDF):
     def __init__(self, teacher_info):
@@ -156,7 +245,7 @@ class LessonPlanPDF(FPDF):
         self.set_text_color(255, 255, 255)
         self.set_font("GujFont", "B", 13)
         self.set_xy(10, 10)
-        self.cell(277, 9, f"દૈનિક શૈક્ષણિક કાર્ય આયોજન (Daily Lesson Plan)  |  {self.teacher_info['school']}", align="C")
+        self.cell(277, 9, f"દૈનિક શૈક્ષણિક કાર્ય આયોજન (દ્વિતીય સત્ર)  |  {self.teacher_info['school']}", align="C")
 
         self.set_fill_color(239, 246, 255)
         self.set_draw_color(147, 197, 253)
@@ -166,7 +255,7 @@ class LessonPlanPDF(FPDF):
         self.set_text_color(15, 23, 42)
         self.set_font("GujFont", "B", 9.5)
         date_str = to_guj_num(current_date.strftime("%d-%m-%Y"))
-        
+
         self.set_xy(11, 22.5)
         self.cell(75, 6, f"શિક્ષકનું નામ: {self.teacher_info['name']}", align="L")
         self.cell(65, 6, f"ધોરણ: {self.teacher_info['std']}", align="L")
@@ -186,8 +275,7 @@ class LessonPlanPDF(FPDF):
         self.add_page()
         self.draw_page_header(current_date, day_name)
 
-        # Total width = 281 mm (LO column widened to 52 mm)
-        col_widths = [11, 22, 32, 52, 31, 46, 45, 42]
+        col_widths = [11, 23, 33, 51, 31, 45, 45, 42]
         headers = [
             "તાસ", "વિષય", "એકમ / પાઠ", "અધ્યયન નિષ્પત્તિ (LO)",
             "વિષયવસ્તુ", "શિક્ષક પ્રવૃત્તિ", "વિદ્યાર્થી પ્રવૃત્તિ", "TLM અને ગૃહકાર્ય"
@@ -231,7 +319,6 @@ class LessonPlanPDF(FPDF):
                 self.rect(x_c, y_curr, w, row_h, "FD")
                 x_c += w
 
-            # Period Number
             self.set_text_color(30, 58, 138)
             self.set_font("GujFont", "B", 9.5)
             self.set_xy(8, y_curr + 6)
@@ -245,74 +332,75 @@ class LessonPlanPDF(FPDF):
             else:
                 # Subject
                 self.set_text_color(180, 83, 9)
-                self.set_font("GujFont", "B", 8.2)
-                self.set_xy(8 + col_widths[0] + 1, y_curr + 5.5)
-                self.multi_cell(col_widths[1] - 2, 4, subj, align="C")
+                self.set_font("GujFont", "B", 7.6)
+                self.set_xy(8 + col_widths[0] + 1, y_curr + 3.5)
+                self.multi_cell(col_widths[1] - 2, 3.6, subj, align="C")
 
                 # Unit
                 self.set_text_color(15, 23, 42)
-                self.set_font("GujFont", "B", 7.0)
+                self.set_font("GujFont", "B", 6.9)
                 self.set_xy(8 + sum(col_widths[:2]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[2] - 2, 3.4, p_data["unit"], align="L")
+                self.multi_cell(col_widths[2] - 2, 3.3, p_data["unit"], align="L")
 
-                               # LO (Separating English LO code and Gujarati text to prevent shaping glitch)
+                # LO (Separate code & text to prevent font mixing overlap)
                 raw_lo = p_data["lo"]
+                self.set_text_color(22, 101, 52)
                 if ":" in raw_lo:
                     lo_code, lo_guj = raw_lo.split(":", 1)
-                    self.set_text_color(22, 101, 52)
-                    self.set_font("GujFont", "B", 6.5)
+                    self.set_font("GujFont", "B", 6.4)
                     self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 1.2)
-                    self.cell(col_widths[3] - 2, 3.2, lo_code.strip() + ":", align="L")
-                    
-                    self.set_font("GujFont", "", 6.5)
-                    self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 4.5)
-                    self.multi_cell(col_widths[3] - 2, 3.2, lo_guj.strip(), align="L")
-                else:
-                    self.set_text_color(22, 101, 52)
-                    self.set_font("GujFont", "", 6.5)
-                    self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 1.5)
-                    self.multi_cell(col_widths[3] - 2, 3.2, raw_lo, align="L")
+                    self.cell(col_widths[3] - 2, 3.1, lo_code.strip() + ":", align="L")
 
+                    self.set_font("GujFont", "", 6.4)
+                    self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 4.4)
+                    self.multi_cell(col_widths[3] - 2, 3.1, lo_guj.strip(), align="L")
+                else:
+                    self.set_font("GujFont", "", 6.4)
+                    self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 1.5)
+                    self.multi_cell(col_widths[3] - 2, 3.1, raw_lo, align="L")
 
                 # Topic
                 self.set_text_color(30, 41, 59)
                 self.set_font("GujFont", "", 6.8)
                 self.set_xy(8 + sum(col_widths[:4]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[4] - 2, 3.4, p_data["topic"], align="L")
+                self.multi_cell(col_widths[4] - 2, 3.3, p_data["topic"], align="L")
 
-                # Teacher & Student Activity Split
+                # Teacher & Student Activity
                 t_act, s_act = split_activity(p_data["activity"])
-                
                 self.set_text_color(15, 23, 42)
-                self.set_font("GujFont", "", 6.7)
+                self.set_font("GujFont", "", 6.6)
                 self.set_xy(8 + sum(col_widths[:5]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[5] - 2, 3.3, t_act, align="L")
+                self.multi_cell(col_widths[5] - 2, 3.2, t_act, align="L")
 
                 self.set_xy(8 + sum(col_widths[:6]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[6] - 2, 3.3, s_act, align="L")
+                self.multi_cell(col_widths[6] - 2, 3.2, s_act, align="L")
 
                 # TLM & HW
                 tlm_hw_text = f"TLM: {p_data['tlm']}\nગૃહકાર્ય: {p_data['hw']}"
                 self.set_text_color(88, 28, 135)
-                self.set_font("GujFont", "", 6.6)
+                self.set_font("GujFont", "", 6.5)
                 self.set_xy(8 + sum(col_widths[:7]) + 1, y_curr + 1.5)
-                self.multi_cell(col_widths[7] - 2, 3.3, tlm_hw_text, align="L")
+                self.multi_cell(col_widths[7] - 2, 3.2, tlm_hw_text, align="L")
 
             y_curr += row_h
 
         self.draw_footer()
 
 # ---------------------------------------------------------
-# 5. STREAMLIT UI & SESSION STATE
+# 6. STREAMLIT UI
 # ---------------------------------------------------------
 st.markdown("""
 <div class="main-header">
-    <h1>📘 દૈનિક શૈક્ષણિક આયોજન જનરેટર (ધોરણ ૩ થી ૫)</h1>
-    <p>સંપૂર્ણ ગુજરાતીમાં પ્રિન્ટ-રેડી Landscape PDF • અલગ-અલગ તાસ મુજબ પાઠ પસંદગી • શિક્ષક અને વિદ્યાર્થી પ્રવૃત્તિ સાથે</p>
+    <h1>📘 દૈનિક શૈક્ષણિક આયોજન જનરેટર (ધોરણ ૩ થી ૫ — દ્વિતીય સત્ર)</h1>
+    <p>માસવાર પાઠ આયોજન મુજબ ઓટો-ડિવાઇડ સિસ્ટમ • ચિત્ર, સંગીત, કાર્યાનુભવ, શા.શિ. અને શિયાળુ Mass Drill સહિત</p>
 </div>
 """, unsafe_allow_html=True)
 
-fonts_ready = ensure_fonts()
+if JSON_ERROR:
+    st.error(f"⚠️ {JSON_ERROR}")
+    st.stop()
+
+ALL_SUBJECT_OPTIONS = ["-"] + list(SYLLABUS_DB.keys())
 
 if "timetable" not in st.session_state:
     st.session_state.timetable = {day: list(periods) for day, periods in DEFAULT_TT.items()}
@@ -324,28 +412,29 @@ with st.sidebar:
     std_label = st.text_input("ધોરણ (હેડર માટે)", value="ધોરણ ૩ થી ૫")
 
     st.divider()
-    st.header("📅 તારીખ / મહિનો પસંદ કરો")
+    st.header("📅 મહિનો / તારીખ પસંદ કરો")
     plan_mode = st.radio(
         "આયોજનનો પ્રકાર:",
-        ["આખો મહિનો (રજાઓ બાદ કરીને)", "ચોક્કસ તારીખ થી તારીખ", "ફક્ત એક દિવસ"]
+        ["આખો મહિનો (ઓટો-ડિવાઇડ)", "ચોક્કસ તારીખ થી તારીખ", "ફક્ત એક દિવસ"]
     )
 
     today = datetime.date.today()
     selected_dates = []
 
-    if plan_mode == "આખો મહિનો (રજાઓ બાદ કરીને)":
+    if plan_mode == "આખો મહિનો (ઓટો-ડિવાઇડ)":
         col_y, col_m = st.columns(2)
-        sel_year = col_y.number_input("વર્ષ", min_value=2024, max_value=2030, value=today.year)
-        guj_months = {
-            1: "જાન્યુઆરી", 2: "ફેબ્રુઆરી", 3: "માર્ચ", 4: "એપ્રિલ",
-            5: "મે", 6: "જૂન", 7: "જુલાઈ", 8: "ઑગસ્ટ",
-            9: "સપ્ટેમ્બર", 10: "ઑક્ટોબર", 11: "નવેમ્બર", 12: "ડિસેમ્બર"
-        }
-        sel_month = col_m.selectbox("મહિનો", options=list(guj_months.keys()), format_func=lambda x: guj_months[x], index=today.month - 1)
-        
+        sel_year = col_y.number_input("વર્ષ", min_value=2025, max_value=2030, value=2026)
+        term2_months = [11, 12, 1, 2, 3, 4]
+        sel_month = col_m.selectbox(
+            "મહિનો (દ્વિતીય સત્ર)",
+            options=term2_months,
+            format_func=lambda x: MONTH_NUM_TO_GUJ[x],
+            index=1
+        )
+
         temp_dates = get_month_dates(sel_year, sel_month, [])
         holidays = st.multiselect(
-            "જાહેર રજાઓ પસંદ કરો (આ તારીખો PDF માં નહીં આવે):",
+            "જાહેર રજાઓ બાદ કરો:",
             options=temp_dates,
             format_func=lambda d: f"{d.strftime('%d-%m-%Y')} ({GUJ_DAYS[d.weekday()]})"
         )
@@ -381,13 +470,13 @@ with st.sidebar:
 
 tab1, tab2, tab3 = st.tabs([
     "🗓️ ૧. અઠવાડિયાનું સમયપત્રક (Timetable)",
-    "📚 ૨. તાસ મુજબ પાઠ/એકમ પસંદગી",
+    "📋 ૨. માસવાર આયોજન પ્રિવ્યૂ (Auto-Divided)",
     "🖨️ ૩. PDF ડાઉનલોડ કરો"
 ])
 
 with tab1:
     st.subheader("અઠવાડિયાના દરેક વાર અને તાસ મુજબ વિષય સેટ કરો")
-    st.caption("અહીં તમે જે સમયપત્રક સેટ કરશો તે મુજબ બધા દિવસોનું દૈનિક આયોજન તૈયાર થશે.")
+    st.caption("ચિત્રકામ, સંગીત, કાર્યાનુભવ, શારીરિક શિક્ષણ અને શનિવારે Mass Drill પણ અહીંથી પસંદ કરી શકાય છે.")
 
     for day in GUJ_DAYS:
         with st.expander(f"📌 {day} નું સમયપત્રક", expanded=(day == "સોમવાર")):
@@ -405,92 +494,52 @@ with tab1:
                     st.session_state.timetable[day][p_idx] = new_val
 
 with tab2:
-    st.subheader("દરેક વાર અને તાસ માટે ચોક્કસ પાઠ / એકમ પસંદ કરો")
-    st.caption("જો એક જ વિષયના બે તાસ હોય, તો તમે બંને તાસમાં અલગ-અલગ એકમ પસંદ કરી શકો છો અથવા 'ક્રમ મુજબ આપોઆપ બદલાય' વિકલ્પ રાખી શકો છો.")
-
-    auto_rotate = st.checkbox(
-        "🔄 દરેક નવા દિવસે/અઠવાડિયે પાઠ આપોઆપ આગળ વધારો (Auto-Progress Syllabus)",
-        value=True,
-        help="આ ચાલુ રાખવાથી આખા મહિનાની PDF માં એકનો એક પાઠ રિપીટ થવાને બદલે આગળના પાઠ/એકમો આપોઆપ આવતા જશે."
-    )
-
-    sel_day_tab2 = st.selectbox("કયા વારના તાસ જોવા/બદલવા છે?", options=GUJ_DAYS)
-    day_subjects = st.session_state.timetable[sel_day_tab2]
-
-    custom_day_selection = {}
-    for p_idx, subj in enumerate(day_subjects):
-        if subj == "-":
-            st.markdown(f"**તાસ {p_idx + 1}:** *ખાલી તાસ (-)*")
-            continue
-
-        units_list = SYLLABUS_DB.get(subj, [])
-        unit_names = [u["unit"] for u in units_list]
-        
-        col_a, col_b = st.columns([1, 2])
-        with col_a:
-            st.markdown(f"**તાસ {p_idx + 1} ({subj})**")
-        with col_b:
-            chosen_u_idx = st.selectbox(
-                f"પાઠ/એકમ પસંદ કરો (તાસ {p_idx + 1})",
-                options=range(len(unit_names)),
-                format_func=lambda i: unit_names[i],
-                index=p_idx % len(unit_names),
-                key=f"unit_sel_{sel_day_tab2}_{p_idx}",
-                label_visibility="collapsed"
-            )
-            custom_day_selection[p_idx] = chosen_u_idx
+    st.subheader("કામના દિવસો મુજબ આપોઆપ વહેંચાયેલ આયોજન (Preview)")
+    if not selected_dates:
+        st.warning("ડાબી બાજુથી તારીખ પસંદ કરો.")
+    else:
+        preview_plan = build_auto_divided_schedule(selected_dates, st.session_state.timetable, SYLLABUS_DB)
+        sel_prev_date = st.selectbox(
+            "કઈ તારીખનું આયોજન તપાસવું છે?",
+            options=selected_dates,
+            format_func=lambda d: f"{d.strftime('%d-%m-%Y')} — {GUJ_DAYS[d.weekday()]}"
+        )
+        rows = []
+        for idx, p in enumerate(preview_plan[sel_prev_date]):
+            if p["subject"] == "-":
+                rows.append({"તાસ": idx + 1, "વિષય": "-", "એકમ / પાઠ": "ખાલી તાસ", "અધ્યયન નિષ્પત્તિ (LO)": "-"})
+            else:
+                rows.append({
+                    "તાસ": idx + 1,
+                    "વિષય": p["subject"],
+                    "એકમ / પાઠ": p["unit"],
+                    "અધ્યયન નિષ્પત્તિ (LO)": p["lo"]
+                })
+        st.table(rows)
 
 with tab3:
     st.subheader("દૈનિક શૈક્ષણિક આયોજન PDF જનરેટ કરો")
 
     if not selected_dates:
         st.warning("કૃપા કરીને ડાબી બાજુથી ઓછામાં ઓછી એક કાર્યદિવસની તારીખ પસંદ કરો.")
-    elif not fonts_ready:
+    elif not FONT_REGULAR:
         st.error("ગુજરાતી ફોન્ટ લોડ થઈ શક્યા નથી. કૃપા કરીને પેજ રિફ્રેશ કરો.")
     else:
-        st.success(f"તમારી PDF માં કુલ **{len(selected_dates)} પેજ** (દરેક કાર્યદિવસનું ૧ આડું Landscape પેજ) તૈયાર થશે.")
+        st.success(f"તમારી PDF માં કુલ **{len(selected_dates)} પેજ** (દરેક કાર્યદિવસનું ૧ આડું Landscape પેજ) ઓટો-ડિવાઇડ અભ્યાસક્રમ મુજબ તૈયાર થશે.")
 
-        if st.button("🚀 PDF તૈયાર કરો (Generate Landscape PDF)", type="primary", use_container_width=True):
-            with st.spinner("ગુજરાતી, હિન્દી અને અંગ્રેજી ફોન્ટ સાથે PDF બની રહી છે..."):
+        if st.button("🚀 સંપૂર્ણ PDF તૈયાર કરો (Generate PDF)", type="primary", use_container_width=True):
+            with st.spinner("માસવાર અભ્યાસક્રમ મુજબ દિવસો વહેંચીને PDF બની રહી છે..."):
                 teacher_info = {
                     "school": school_name,
                     "name": teacher_name,
                     "std": std_label
                 }
+                full_plan = build_auto_divided_schedule(selected_dates, st.session_state.timetable, SYLLABUS_DB)
                 pdf = LessonPlanPDF(teacher_info)
 
-                subj_counters = {k: 0 for k in SYLLABUS_DB.keys()}
-
-                for d_idx, curr_date in enumerate(selected_dates):
+                for curr_date in selected_dates:
                     guj_day = GUJ_DAYS[curr_date.weekday()]
-                    tt_subjects = st.session_state.timetable[guj_day]
-                    day_periods_data = []
-
-                    for p_idx, subj in enumerate(tt_subjects):
-                        if subj == "-":
-                            day_periods_data.append({"subject": "-"})
-                        else:
-                            units = SYLLABUS_DB[subj]
-                            manual_key = f"unit_sel_{guj_day}_{p_idx}"
-                            if auto_rotate:
-                                base_offset = st.session_state.get(manual_key, 0)
-                                u_idx = (base_offset + subj_counters[subj]) % len(units)
-                                subj_counters[subj] += 1
-                            else:
-                                u_idx = st.session_state.get(manual_key, p_idx % len(units))
-
-                            chosen_unit = units[u_idx]
-                            day_periods_data.append({
-                                "subject": subj,
-                                "unit": chosen_unit.get("unit", "-"),
-                                "lo": chosen_unit.get("lo", "-"),
-                                "topic": chosen_unit.get("topic", chosen_unit.get("unit", "-")),
-                                "activity": chosen_unit.get("activity", "-"),
-                                "tlm": chosen_unit.get("tlm", "પાઠ્યપુસ્તક, ચાર્ટ"),
-                                "hw": chosen_unit.get("hw", "સ્વાધ્યાય કાર્ય")
-                            })
-
-                    pdf.add_day_plan(curr_date, guj_day, day_periods_data)
+                    pdf.add_day_plan(curr_date, guj_day, full_plan[curr_date])
 
                 pdf_bytes = bytes(pdf.output())
 
@@ -503,5 +552,3 @@ with tab3:
                     type="primary",
                     use_container_width=True
                 )
-
-
