@@ -8,7 +8,7 @@ from fpdf import FPDF
 # 1. PAGE CONFIGURATION & CUSTOM CSS
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="દૈનિક શૈક્ષણિક આયોજન જનરેટર (દ્વિતીય સત્ર)",
+    page_title="દૈનિક શૈક્ષણિક આયોજન જનરેટર (ધોરણ ૩ થી ૮)",
     page_icon="📘",
     layout="wide"
 )
@@ -25,12 +25,12 @@ st.markdown("""
     }
     .main-header h1 {
         margin: 0;
-        font-size: 25px;
+        font-size: 24px;
         font-weight: 700;
     }
     .main-header p {
         margin: 5px 0 0 0;
-        font-size: 14px;
+        font-size: 13.5px;
         opacity: 0.92;
     }
     .stButton>button {
@@ -41,21 +41,18 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 2. LOAD JSON SYLLABUS DATABASE
+# 2. LOAD JSON SYLLABUS DATABASES (3-5 & 6-8)
 # ---------------------------------------------------------
 @st.cache_data
-def load_syllabus_json():
-    json_path = "syllabus_data.json"
+def load_json_file(json_path):
     if not os.path.exists(json_path):
-        return None, "syllabus_data.json ફાઇલ મળી નથી! કૃપા કરીને તે ફાઇલ પ્રોજેક્ટ ફોલ્ડરમાં રાખો."
+        return None, f"{json_path} ફાઇલ મળી નથી! કૃપા કરીને તે ફાઇલ પ્રોજેક્ટ ફોલ્ડરમાં રાખો."
     try:
         with open(json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         return data, None
     except json.JSONDecodeError as e:
-        return None, f"syllabus_data.json માં બ્રેકેટ/કોમાની ભૂલ છે (Line {e.lineno}, Column {e.colno}): {e.msg}"
-
-SYLLABUS_DB, JSON_ERROR = load_syllabus_json()
+        return None, f"{json_path} માં બ્રેકેટ/કોમાની ભૂલ છે (Line {e.lineno}, Column {e.colno}): {e.msg}"
 
 GUJ_DAYS = ["સોમવાર", "મંગળવાર", "બુધવાર", "ગુરુવાર", "શુક્રવાર", "શનિવાર"]
 
@@ -65,13 +62,22 @@ MONTH_NUM_TO_GUJ = {
     9: "સપ્ટેમ્બર", 10: "ઑક્ટોબર", 11: "નવેમ્બર", 12: "ડિસેમ્બર"
 }
 
-DEFAULT_TT = {
+DEFAULT_TT_3_5 = {
     "સોમવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "Eng-5", "Eng-5", "ગણિત-૩", "ગણિત-૩"],
     "મંગળવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "Eng-5", "Eng-5", "Eng-3", "ચિત્રકામ (ધો. ૩-૫)"],
     "બુધવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "હિન્દી-૫", "હિન્દી-૫", "સંગીત (ધો. ૩-૫)", "કાર્યાનુભવ (ધો. ૩-૫)"],
     "ગુરુવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "હિન્દી-૫", "હિન્દી-૫", "ગણિત-૩", "શારીરિક શિક્ષણ (ધો. ૩-૫)"],
     "શુક્રવાર": ["ગણિત-૩", "ગણિત-૩", "ગણિત-૫", "ગણિત-૫", "હિન્દી-૫", "પર્યાવરણ-૪", "ગણિત-૩", "Eng-5"],
     "શનિવાર": ["Mass Drill (સમૂહ કવાયત)", "Mass Drill (સમૂહ કવાયત)", "Eng-3", "Eng-3", "ગણિત-૩", "-", "-", "-"]
+}
+
+DEFAULT_TT_6_8 = {
+    "સોમવાર": ["ગણિત-૬", "ગણિત-૭", "વિજ્ઞાન-૬", "વિજ્ઞાન-૭", "ગુજરાતી-૬", "સામાજિક વિજ્ઞાન-૭", "Eng-6", "હિન્દી-૭"],
+    "મંગળવાર": ["ગણિત-૭", "ગણિત-૮", "વિજ્ઞાન-૭", "વિજ્ઞાન-૮", "ગુજરાતી-૭", "સામાજિક વિજ્ઞાન-૮", "સંસ્કૃત-૬", "ચિત્રકામ (ધો. ૬-૮)"],
+    "બુધવાર": ["ગણિત-૬", "ગણિત-૮", "વિજ્ઞાન-૬", "વિજ્ઞાન-૮", "Eng-7", "સામાજિક વિજ્ઞાન-૬", "સંસ્કૃત-૭", "શ્રીમદ્ ભગવદ્ ગીતા (ધો. ૬-૮)"],
+    "ગુરુવાર": ["ગણિત-૬", "ગણિત-૭", "વિજ્ઞાન-૭", "વિજ્ઞાન-૮", "Eng-8", "હિન્દી-૬", "સંસ્કૃત-૮", "કાર્યાનુભવ (ધો. ૬-૮)"],
+    "શુક્રવાર": ["ગણિત-૭", "ગણિત-૮", "વિજ્ઞાન-૬", "સામાજિક વિજ્ઞાન-૭", "ગુજરાતી-૮", "હિન્દી-૮", "Eng-6", "શારીરિક શિક્ષણ (ધો. ૬-૮)"],
+    "શનિવાર": ["Mass Drill (ધો. ૬-૮)", "Mass Drill (ધો. ૬-૮)", "શ્રીમદ્ ભગવદ્ ગીતા (ધો. ૬-૮)", "ગુજરાતી-૬", "ગણિત-૮", "-", "-", "-"]
 }
 
 # ---------------------------------------------------------
@@ -157,10 +163,6 @@ def get_units_for_month(subj_dict, month_num):
     return subj_dict[first_key], first_key
 
 def build_auto_divided_schedule(selected_dates, timetable, syllabus_db):
-    """
-    Divides each month's working days evenly across the units/sub-topics
-    prescribed for that specific month in syllabus_data.json.
-    """
     month_groups = {}
     for d in selected_dates:
         ym = (d.year, d.month)
@@ -271,7 +273,7 @@ class LessonPlanPDF(FPDF):
         self.add_page()
         self.draw_page_header(current_date, day_name)
 
-        col_widths = [11, 23, 33, 51, 31, 45, 45, 42]
+        col_widths = [11, 25, 32, 50, 31, 45, 45, 42]
         headers = [
             "તાસ", "વિષય", "એકમ / પાઠ", "અધ્યયન નિષ્પત્તિ (LO)",
             "વિષયવસ્તુ", "શિક્ષક પ્રવૃત્તિ", "વિદ્યાર્થી પ્રવૃત્તિ", "TLM અને ગૃહકાર્ય"
@@ -327,12 +329,12 @@ class LessonPlanPDF(FPDF):
                 self.cell(sum(col_widths[1:]), 6, "--- ખાલી તાસ / અન્ય શાળાકીય કામગીરી ---", align="C")
             else:
                 self.set_text_color(180, 83, 9)
-                self.set_font("GujFont", "B", 7.6)
-                self.set_xy(8 + col_widths[0] + 1, y_curr + 3.5)
-                self.multi_cell(col_widths[1] - 2, 3.6, subj, align="C")
+                self.set_font("GujFont", "B", 7.3)
+                self.set_xy(8 + col_widths[0] + 1, y_curr + 3.0)
+                self.multi_cell(col_widths[1] - 2, 3.5, subj, align="C")
 
                 self.set_text_color(15, 23, 42)
-                self.set_font("GujFont", "B", 6.9)
+                self.set_font("GujFont", "B", 6.8)
                 self.set_xy(8 + sum(col_widths[:2]) + 1, y_curr + 1.5)
                 self.multi_cell(col_widths[2] - 2, 3.3, p_data["unit"], align="L")
 
@@ -381,10 +383,21 @@ class LessonPlanPDF(FPDF):
 # ---------------------------------------------------------
 st.markdown("""
 <div class="main-header">
-    <h1>📘 દૈનિક શૈક્ષણિક આયોજન જનરેટર (ધોરણ ૩ થી ૫ — દ્વિતીય સત્ર)</h1>
-    <p>માસવાર પાઠ આયોજન મુજબ ઓટો-ડિવાઇડ સિસ્ટમ • ચિત્ર, સંગીત, કાર્યાનુભવ, શા.શિ. અને શિયાળુ Mass Drill સહિત</p>
+    <h1>📘 દૈનિક શૈક્ષણિક આયોજન જનરેટર (ધોરણ ૩ થી ૮ — દ્વિતીય સત્ર)</h1>
+    <p>માસવાર પાઠ આયોજન મુજબ ઓટો-ડિવાઇડ સિસ્ટમ • ચિત્ર, શ્રીમદ્ ભગવદ્ ગીતા, સંગીત, કાર્યાનુભવ, શા.શિ. અને શિયાળુ Mass Drill સહિત</p>
 </div>
 """, unsafe_allow_html=True)
+
+with st.sidebar:
+    st.header("🎯 વિભાગ પસંદ કરો")
+    dept_choice = st.radio(
+        "કયા વિભાગની રોજનીશી બનાવવી છે?",
+        ["ધોરણ ૩ થી ૫ (પ્રાથમિક)", "ધોરણ ૬ થી ૮ (ઉચ્ચ પ્રાથમિક)"]
+    )
+
+is_upper_primary = (dept_choice == "ધોરણ ૬ થી ૮ (ઉચ્ચ પ્રાથમિક)")
+json_filename = "syllabus_6_to_8.json" if is_upper_primary else "syllabus_data.json"
+SYLLABUS_DB, JSON_ERROR = load_json_file(json_filename)
 
 if JSON_ERROR:
     st.error(f"⚠️ {JSON_ERROR}")
@@ -392,14 +405,21 @@ if JSON_ERROR:
 
 ALL_SUBJECT_OPTIONS = ["-"] + list(SYLLABUS_DB.keys())
 
-if "timetable" not in st.session_state:
-    st.session_state.timetable = {day: list(periods) for day, periods in DEFAULT_TT.items()}
+tt_state_key = "timetable_6_8" if is_upper_primary else "timetable_3_5"
+default_tt_source = DEFAULT_TT_6_8 if is_upper_primary else DEFAULT_TT_3_5
+
+if tt_state_key not in st.session_state:
+    st.session_state[tt_state_key] = {day: list(periods) for day, periods in default_tt_source.items()}
+
+current_tt = st.session_state[tt_state_key]
 
 with st.sidebar:
+    st.divider()
     st.header("🏫 શાળા અને શિક્ષકની વિગતો")
     school_name = st.text_input("શાળાનું નામ", value="શ્રી પ્રાથમિક શાળા")
     teacher_name = st.text_input("શિક્ષકનું નામ", value="શ્રી શિક્ષકભાઈ")
-    std_label = st.text_input("ધોરણ (હેડર માટે)", value="ધોરણ ૩ થી ૫")
+    default_std_txt = "ધોરણ ૬ થી ૮" if is_upper_primary else "ધોરણ ૩ થી ૫"
+    std_label = st.text_input("ધોરણ (હેડર માટે)", value=default_std_txt)
 
     st.divider()
     st.header("📅 મહિનો / તારીખ પસંદ કરો")
@@ -465,43 +485,43 @@ tab1, tab2, tab3 = st.tabs([
 ])
 
 with tab1:
-    st.subheader("અઠવાડિયાના દરેક વાર અને તાસ મુજબ વિષય સેટ કરો")
-    st.caption("ચિત્રકામ, સંગીત, કાર્યાનુભવ, શારીરિક શિક્ષણ અને શનિવારે Mass Drill પણ અહીંથી પસંદ કરી શકાય છે.")
+    st.subheader(f"{dept_choice} — અઠવાડિયાનું સમયપત્રક સેટ કરો")
+    st.caption("મોબાઇલ અને કોમ્પ્યુટર બંનેમાં તાસ ૧ થી ૮ સીધા ક્રમમાં દેખાશે.")
 
     for day in GUJ_DAYS:
         with st.expander(f"📌 {day} નું સમયપત્રક", expanded=(day == "સોમવાર")):
             row1 = st.columns(4)
             for p_idx in range(4):
                 with row1[p_idx]:
-                    curr_val = st.session_state.timetable[day][p_idx]
+                    curr_val = current_tt[day][p_idx]
                     def_idx = ALL_SUBJECT_OPTIONS.index(curr_val) if curr_val in ALL_SUBJECT_OPTIONS else 0
                     new_val = st.selectbox(
                         f"તાસ {p_idx + 1}",
                         options=ALL_SUBJECT_OPTIONS,
                         index=def_idx,
-                        key=f"tt_{day}_{p_idx}"
+                        key=f"{tt_state_key}_{day}_{p_idx}"
                     )
-                    st.session_state.timetable[day][p_idx] = new_val
+                    current_tt[day][p_idx] = new_val
 
             row2 = st.columns(4)
             for p_idx in range(4, 8):
                 with row2[p_idx - 4]:
-                    curr_val = st.session_state.timetable[day][p_idx]
+                    curr_val = current_tt[day][p_idx]
                     def_idx = ALL_SUBJECT_OPTIONS.index(curr_val) if curr_val in ALL_SUBJECT_OPTIONS else 0
                     new_val = st.selectbox(
                         f"તાસ {p_idx + 1}",
                         options=ALL_SUBJECT_OPTIONS,
                         index=def_idx,
-                        key=f"tt_{day}_{p_idx}"
+                        key=f"{tt_state_key}_{day}_{p_idx}"
                     )
-                    st.session_state.timetable[day][p_idx] = new_val
+                    current_tt[day][p_idx] = new_val
 
 with tab2:
     st.subheader("કામના દિવસો મુજબ આપોઆપ વહેંચાયેલ આયોજન (Preview)")
     if not selected_dates:
         st.warning("ડાબી બાજુથી તારીખ પસંદ કરો.")
     else:
-        preview_plan = build_auto_divided_schedule(selected_dates, st.session_state.timetable, SYLLABUS_DB)
+        preview_plan = build_auto_divided_schedule(selected_dates, current_tt, SYLLABUS_DB)
         sel_prev_date = st.selectbox(
             "કઈ તારીખનું આયોજન તપાસવું છે?",
             options=selected_dates,
@@ -528,7 +548,7 @@ with tab3:
     elif not FONT_REGULAR:
         st.error("ગુજરાતી ફોન્ટ લોડ થઈ શક્યા નથી. કૃપા કરીને પેજ રિફ્રેશ કરો.")
     else:
-        st.success(f"તમારી PDF માં કુલ **{len(selected_dates)} પેજ** (દરેક કાર્યદિવસનું ૧ આડું Landscape પેજ) ઓટો-ડિવાઇડ અભ્યાસક્રમ મુજબ તૈયાર થશે.")
+        st.success(f"**{dept_choice}** માટે કુલ **{len(selected_dates)} પેજ** ની Landscape PDF તૈયાર થશે.")
 
         if st.button("🚀 સંપૂર્ણ PDF તૈયાર કરો (Generate PDF)", type="primary", use_container_width=True):
             with st.spinner("માસવાર અભ્યાસક્રમ મુજબ દિવસો વહેંચીને PDF બની રહી છે..."):
@@ -537,7 +557,7 @@ with tab3:
                     "name": teacher_name,
                     "std": std_label
                 }
-                full_plan = build_auto_divided_schedule(selected_dates, st.session_state.timetable, SYLLABUS_DB)
+                full_plan = build_auto_divided_schedule(selected_dates, current_tt, SYLLABUS_DB)
                 pdf = LessonPlanPDF(teacher_info)
 
                 for curr_date in selected_dates:
@@ -547,11 +567,13 @@ with tab3:
                 pdf_bytes = bytes(pdf.output())
 
                 st.balloons()
+                prefix = "Std_6_to_8" if is_upper_primary else "Std_3_to_5"
                 st.download_button(
                     label="📥 સંપૂર્ણ PDF ડાઉનલોડ કરો (Download PDF)",
                     data=pdf_bytes,
-                    file_name=f"Dainik_Aayojan_{selected_dates[0].strftime('%Y_%m')}.pdf",
+                    file_name=f"Dainik_Aayojan_{prefix}_{selected_dates[0].strftime('%Y_%m')}.pdf",
                     mime="application/pdf",
                     type="primary",
                     use_container_width=True
                 )
+
