@@ -153,7 +153,6 @@ def get_units_for_month(subj_dict, month_num):
     guj_m = MONTH_NUM_TO_GUJ.get(month_num, "ડિસેમ્બર")
     if guj_m in subj_dict and subj_dict[guj_m]:
         return subj_dict[guj_m], guj_m
-    # Fallback if user chooses a Term-1 month
     first_key = next(iter(subj_dict.keys()))
     return subj_dict[first_key], first_key
 
@@ -162,16 +161,14 @@ def build_auto_divided_schedule(selected_dates, timetable, syllabus_db):
     Divides each month's working days evenly across the units/sub-topics
     prescribed for that specific month in syllabus_data.json.
     """
-    # Group dates by (year, month)
     month_groups = {}
     for d in selected_dates:
         ym = (d.year, d.month)
         month_groups.setdefault(ym, []).append(d)
 
-    full_plan = {}  # date -> list of 8 period dicts
+    full_plan = {}
 
     for (yr, mo), m_dates in month_groups.items():
-        # Count total occurrences of each subject in this month's working days
         subj_total_slots = {}
         for d in m_dates:
             g_day = GUJ_DAYS[d.weekday()]
@@ -193,7 +190,6 @@ def build_auto_divided_schedule(selected_dates, timetable, syllabus_db):
                     curr_occ = subj_seen_slots[subj]
                     subj_seen_slots[subj] += 1
 
-                    # Auto-divide working slots evenly across the month's units
                     u_idx = min(len(units) - 1, (curr_occ * len(units)) // total_occ)
                     chosen = units[u_idx]
 
@@ -330,19 +326,16 @@ class LessonPlanPDF(FPDF):
                 self.set_xy(8 + col_widths[0], y_curr + 6.5)
                 self.cell(sum(col_widths[1:]), 6, "--- ખાલી તાસ / અન્ય શાળાકીય કામગીરી ---", align="C")
             else:
-                # Subject
                 self.set_text_color(180, 83, 9)
                 self.set_font("GujFont", "B", 7.6)
                 self.set_xy(8 + col_widths[0] + 1, y_curr + 3.5)
                 self.multi_cell(col_widths[1] - 2, 3.6, subj, align="C")
 
-                # Unit
                 self.set_text_color(15, 23, 42)
                 self.set_font("GujFont", "B", 6.9)
                 self.set_xy(8 + sum(col_widths[:2]) + 1, y_curr + 1.5)
                 self.multi_cell(col_widths[2] - 2, 3.3, p_data["unit"], align="L")
 
-                # LO (Separate code & text to prevent font mixing overlap)
                 raw_lo = p_data["lo"]
                 self.set_text_color(22, 101, 52)
                 if ":" in raw_lo:
@@ -359,13 +352,11 @@ class LessonPlanPDF(FPDF):
                     self.set_xy(8 + sum(col_widths[:3]) + 1, y_curr + 1.5)
                     self.multi_cell(col_widths[3] - 2, 3.1, raw_lo, align="L")
 
-                # Topic
                 self.set_text_color(30, 41, 59)
                 self.set_font("GujFont", "", 6.8)
                 self.set_xy(8 + sum(col_widths[:4]) + 1, y_curr + 1.5)
                 self.multi_cell(col_widths[4] - 2, 3.3, p_data["topic"], align="L")
 
-                # Teacher & Student Activity
                 t_act, s_act = split_activity(p_data["activity"])
                 self.set_text_color(15, 23, 42)
                 self.set_font("GujFont", "", 6.6)
@@ -375,7 +366,6 @@ class LessonPlanPDF(FPDF):
                 self.set_xy(8 + sum(col_widths[:6]) + 1, y_curr + 1.5)
                 self.multi_cell(col_widths[6] - 2, 3.2, s_act, align="L")
 
-                # TLM & HW
                 tlm_hw_text = f"TLM: {p_data['tlm']}\nગૃહકાર્ય: {p_data['hw']}"
                 self.set_text_color(88, 28, 135)
                 self.set_font("GujFont", "", 6.5)
@@ -480,9 +470,22 @@ with tab1:
 
     for day in GUJ_DAYS:
         with st.expander(f"📌 {day} નું સમયપત્રક", expanded=(day == "સોમવાર")):
-            cols = st.columns(4)
-            for p_idx in range(8):
-                with cols[p_idx % 4]:
+            row1 = st.columns(4)
+            for p_idx in range(4):
+                with row1[p_idx]:
+                    curr_val = st.session_state.timetable[day][p_idx]
+                    def_idx = ALL_SUBJECT_OPTIONS.index(curr_val) if curr_val in ALL_SUBJECT_OPTIONS else 0
+                    new_val = st.selectbox(
+                        f"તાસ {p_idx + 1}",
+                        options=ALL_SUBJECT_OPTIONS,
+                        index=def_idx,
+                        key=f"tt_{day}_{p_idx}"
+                    )
+                    st.session_state.timetable[day][p_idx] = new_val
+
+            row2 = st.columns(4)
+            for p_idx in range(4, 8):
+                with row2[p_idx - 4]:
                     curr_val = st.session_state.timetable[day][p_idx]
                     def_idx = ALL_SUBJECT_OPTIONS.index(curr_val) if curr_val in ALL_SUBJECT_OPTIONS else 0
                     new_val = st.selectbox(
